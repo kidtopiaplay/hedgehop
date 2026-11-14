@@ -94,9 +94,15 @@ try {
     }, url);
   }
 
+  /** Wait for CSS entrance animations to finish so a screenshot shows the settled card. */
+  async function settled(page, sel) {
+    await until(() => page.locator(sel).isVisible(), 3000, sel);
+    await until(() => page.evaluate((q) => document.querySelector(q).getAnimations({ subtree: true }).filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity).length === 0, sel), 3000, `${sel} settled`);
+  }
+
   const state = (frame) => frame.evaluate(() => {
     const s = window.__hedgehop;
-    return s ? { phase: s.phase, row: s.row, furthest: s.furthest, mode: s.mode, curls: s.curls } : null;
+    return s ? { phase: s.phase, row: s.row, furthest: s.furthest, mode: s.mode, curls: s.curls, moves: s.moves } : null;
   });
 
   async function painted(page, frame, tag) {
@@ -135,12 +141,14 @@ try {
     // Menus by keyboard: P opens pause, arrows move focus, Enter opens Settings, Esc backs out.
     await page.keyboard.press('KeyP');
     await until(() => page.locator('.card-pause').isVisible(), 3000, 'pause card');
+    await settled(page, '.card-pause');
     await page.screenshot({ path: `${shots}desktop-pause.png` });
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await until(() => page.locator('.card-settings').isVisible(), 3000, 'settings card');
     await page.keyboard.press('Enter'); // toggles the focused switch (sound)
+    await settled(page, '.card-settings');
     await page.screenshot({ path: `${shots}desktop-settings.png` });
     await page.keyboard.press('Enter'); // and back on
     await page.keyboard.press('Escape');
@@ -159,6 +167,7 @@ try {
     await until(() => page.locator('.card-end').isVisible(), 5000, 'end card');
     s = await state(page);
     console.log(`[desktop] run ended in a nap at row ${s.furthest}`);
+    await settled(page, '.card-end');
     await page.screenshot({ path: `${shots}desktop-end.png` });
     const focused = await page.evaluate(() => document.activeElement?.className ?? '');
     if (!focused.includes('primary')) fail(`desktop: Again should have focus on the end card, had "${focused}"`);
@@ -176,6 +185,7 @@ try {
     await until(async () => (await state(page)).phase === 'title', 3000, 'home');
     await page.locator('.title .tl').click();
     await until(() => page.locator('.card-looks').isVisible(), 3000, 'looks card');
+    await settled(page, '.card-looks');
     await page.screenshot({ path: `${shots}desktop-looks.png` });
     await page.keyboard.press('Escape');
     await ctx.close();
@@ -220,14 +230,17 @@ try {
     await page.locator('.card-pause button').nth(2).tap();
     await until(() => page.locator('.card-settings').isVisible(), 3000, 'settings');
     await page.locator('.card-settings button').nth(2).tap(); // arrow buttons on
+    await settled(page, '.card-settings');
     await page.screenshot({ path: `${shots}phone-settings.png` });
     await page.locator('.card-settings .back').tap();
     await page.locator('.card-pause button').nth(0).tap();
     await until(async () => (await state(page)).phase === 'play', 3000, 'resume');
     await until(() => page.locator('.pad').isVisible(), 3000, 'arrow pad');
-    const f1 = (await state(page)).furthest;
+    await until(async () => (await state(page)).mode === 'idle', 5000, 'idle before the pad');
+    const m1 = (await state(page)).moves;
     await page.locator('.padbtn.u').tap();
-    await until(async () => (await state(page)).furthest === f1 + 1, 3000, 'arrow pad hop');
+    // A hop or a nose-bump both prove the button reached the sim (a tree may stand ahead).
+    await until(async () => (await state(page)).moves === m1 + 1, 3000, 'arrow pad hop');
     console.log('[phone] arrow pad hops');
     await until(async () => (await state(page)).mode === 'idle', 3000, 'settle');
     await page.screenshot({ path: `${shots}phone-pad.png` });

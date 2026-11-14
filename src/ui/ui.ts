@@ -228,6 +228,7 @@ export class Ui {
     this.#card.setAttribute('aria-label', title || 'Hedgehop');
     this.#card.append(head);
     this.#scrim.classList.remove('hidden');
+    this.root.classList.add('menu-open');
     return this.#card;
   }
 
@@ -357,6 +358,7 @@ export class Ui {
     this.#overlay = null;
     this.#back = null;
     this.#scrim.classList.add('hidden');
+    this.root.classList.remove('menu-open');
     this.#card.innerHTML = '';
     this.#confetti.innerHTML = '';
     this.touch.focus({ preventScroll: true });

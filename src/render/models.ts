@@ -248,29 +248,31 @@ const GOLD_TIP = '#ffcf3d';
  * frame before it is rotated into place.
  */
 export function spinesGeometry(golden: boolean): BufferGeometry {
-  const parts: Part[] = [];
-  const n = 46;
+  const parts: BufferGeometry[] = [];
+  const n = 90;
+  const sweep = new Vector3(0, 0.25, 1);
   for (let i = 0; i < n; i++) {
     // Fibonacci sphere, keeping the back and top (away from the face at -z, above the belly).
-    const y = 1 - (i / (n - 1)) * 1.3;
+    const y = 1 - (i / (n - 1)) * 1.4;
     const r = Math.sqrt(Math.max(0, 1 - y * y));
     const th = i * 2.399963;
     const dir = new Vector3(Math.cos(th) * r, y, Math.sin(th) * r);
-    if (dir.z < -0.35 || dir.y < -0.15) continue;
-    const g = new ConeGeometry(0.075, 0.26, 6);
-    g.translate(0, 0.13, 0);
-    const prepped = prep({ g, color: SPINE, tip: [golden ? GOLD_TIP : SPINE_TIP, 0.17] });
-    const quat = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), dir);
+    if (dir.z < -0.3 || dir.y < -0.25) continue;
+    const g = new ConeGeometry(0.06, 0.2, 5);
+    g.translate(0, 0.1, 0);
+    const prepped = prep({ g, color: SPINE, tip: [golden ? GOLD_TIP : SPINE_TIP, 0.13] });
+    // Spines lie back along the body, the way a calm hedgehog wears them.
+    const lean = dir.clone().addScaledVector(sweep, 0.9).normalize();
+    const quat = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), lean);
     const mat = new Matrix4().compose(
-      new Vector3(dir.x * 0.27, 0.34 + dir.y * 0.24, dir.z * 0.3),
+      new Vector3(dir.x * 0.26, 0.33 + dir.y * 0.24, 0.03 + dir.z * 0.28),
       quat,
       new Vector3(1, 1, 1),
     );
     prepped.applyMatrix4(mat);
-    parts.push({ g: prepped, color: SPINE });
+    parts.push(prepped);
   }
-  // `prep` would recolour; merge the already-coloured cones directly.
-  const g = mergeGeometries(parts.map((p) => p.g), false)!;
+  const g = mergeGeometries(parts, false)!;
   g.computeBoundingSphere();
   return g;
 }

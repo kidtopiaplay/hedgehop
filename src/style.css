@@ -1,5 +1,5 @@
 :root {
-  --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.55));
+  --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.62));
   --glass-edge: rgba(255, 255, 255, 0.9);
   --ink: #3b3a52;
   --ink-soft: #6a6a84;
@@ -58,6 +58,7 @@ button:focus-visible { outline: none; box-shadow: var(--focus); }
 .title .round { pointer-events: auto; position: absolute; top: max(12px, env(safe-area-inset-top)); }
 .title .tl { left: max(12px, env(safe-area-inset-left)); }
 .title .tr { right: max(12px, env(safe-area-inset-right)); }
+.menu-open .title { opacity: 0; }
 .title-pill { position: absolute; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); padding: 8px 26px; }
 .hedge { font-weight: 900; font-size: clamp(26px, 6vw, 40px); letter-spacing: 0.5px; color: #8b5a3c;
   text-shadow: 0 2px 0 #fff, 0 3px 8px rgba(139, 90, 60, 0.25); }
@@ -70,8 +71,8 @@ button:focus-visible { outline: none; box-shadow: var(--focus); }
 .padbtn.r .ico { transform: rotate(90deg); }
 .padbtn:active { transform: scale(0.94); }
 
-.scrim { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(60, 50, 40, 0.22); padding: 16px; }
-.card { border-radius: 28px; padding: 18px 18px 20px; width: min(420px, 100%); max-height: 100%; overflow: auto; animation: rise 0.25s ease-out; }
+.scrim { position: absolute; inset: 0; display: flex; align-items: flex-start; padding-top: max(76px, 9vh) !important; justify-content: center; background: rgba(60, 50, 40, 0.22); padding: 16px; }
+.card { background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(244, 248, 252, 0.9)); border-radius: 28px; padding: 18px 18px 20px; width: min(420px, 100%); max-height: 100%; overflow: auto; animation: rise 0.25s ease-out; }
 @keyframes rise { from { transform: translateY(16px); opacity: 0; } }
 .card-title { margin: 2px 4px 14px; display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 800; color: #4a3a2a; }
 .card-title .ico { width: 30px; height: 30px; color: #8b5a3c; }

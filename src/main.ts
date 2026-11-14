@@ -69,6 +69,8 @@ let sinceForward = 9;
 let bellTimer = 0;
 let newLooks: number[] = [];
 let napDelay = -1;
+/** Hops the sim accepted or bumped — read by the smoke harness. */
+let moves = 0;
 const startBest = { value: save.best };
 
 const ui = new Ui(
@@ -84,7 +86,7 @@ const ui = new Ui(
       settings[k] = !settings[k];
       storeSettings(settings);
       if (k === 'music') sound.setMusic(settings.music);
-      if (k === 'pad') ui.setPad(settings.pad && phase !== 'over');
+      if (k === 'pad') setPad(settings.pad && phase !== 'over');
       if (k === 'gentle') world.gentle = settings.gentle;
     },
     chooseLook: (i) => {
@@ -99,7 +101,7 @@ const ui = new Ui(
 );
 ui.reduced = reduced;
 ui.setMuted(settings.muted);
-ui.setPad(settings.pad);
+setPad(settings.pad);
 ui.setCurls(MAX_CURLS);
 ui.setMeter(0);
 ui.setRows(0);
@@ -112,6 +114,12 @@ try {
   framed = true;
 }
 if (!framed) ui.touch.focus({ preventScroll: true });
+
+/** The arrow pad (§10) and the camera agree: with it on, the hedgehog stands above it. */
+function setPad(on: boolean): void {
+  ui.setPad(on);
+  scene.setBottomInset(on ? 100 : 0);
+}
 
 function resize(): void {
   scene.resize(app.clientWidth, app.clientHeight);
@@ -143,7 +151,7 @@ function newRun(skipTitle: boolean): void {
   resetWorld();
   phase = skipTitle ? 'play' : 'title';
   ui.showTitle(!skipTitle);
-  ui.setPad(settings.pad);
+  setPad(settings.pad);
   sound.resume();
 }
 
@@ -303,6 +311,7 @@ document.addEventListener('visibilitychange', () => {
 
 function onEvents(ev: number): void {
   const h = world.hog;
+  if (ev & (EV_HOP | EV_BUMP)) moves++;
   if (ev & EV_HOP) {
     if (h.hopDir === UP) {
       sound.tock(tockStep);
@@ -353,7 +362,7 @@ function onEvents(ev: number): void {
 
 function showEnd(): void {
   const h = world.hog;
-  ui.setPad(false);
+  setPad(false);
   const isNewBest = h.furthest > startBest.value && h.furthest > 0;
   if (isNewBest) sound.newBest();
   ui.openEnd(
@@ -407,7 +416,8 @@ function loop(now: number): void {
   frame.reduced = reduced;
   frame.title = phase === 'title';
   frame.look = save.look;
-  frame.best = save.best;
+  // The pennant marks the best this run is chasing, not a flag that walks along with you.
+  frame.best = startBest.value;
   frame.sinceLand = sinceLand;
   frame.sinceBump = sinceBump;
   scene.update(world, frame, info);
@@ -445,6 +455,9 @@ requestAnimationFrame(loop);
   },
   get curls() {
     return world.hog.curls;
+  },
+  get moves() {
+    return moves;
   },
   get renderScale() {
     return scene.renderScale;

@@ -64,6 +64,8 @@ import * as T from './textures.js';
 
 const MAT_CX = COLS / 2;
 const STRIP_W = WALL_RIGHT - WALL_LEFT;
+/** §7a: the camera always shows 1.5 tiles of approach beyond each side of the mat. */
+const APPROACH_FIT = 1.6;
 
 const TOY_TINTS = ['#ff6b4a', '#ffc928', '#5ab4f0', '#6cc24a'].map((c) => new Color(c));
 const DUCK_TINT = new Color('#ffd23c');
@@ -160,6 +162,8 @@ export class Scene3D {
   #dpr = 1;
   #width = 1;
   #height = 1;
+  /** CSS px at the bottom covered by the arrow pad; the hedgehog sits above it. */
+  #inset = 0;
 
   #ground = new Map<RowKind, Pool>();
   #textures: Texture[] = [];
@@ -236,7 +240,7 @@ export class Scene3D {
       tex.repeat.set(STRIP_W / T.TEX_TILES, 1);
       this.#textures.push(tex);
       if (k === 'river') this.#river = tex;
-      this.#ground.set(k, new Pool(s, strip, this.#lambert(tex, false), 34));
+      this.#ground.set(k, new Pool(s, strip, this.#lambert(tex, false), 44));
     }
 
     // The table, the toy-box walls, the dimmed approach beyond the mat and its stitched edge
@@ -379,37 +383,49 @@ export class Scene3D {
     const aspect = this.#width / this.#height;
     const cam = this.camera;
     cam.aspect = aspect;
-    cam.fov = aspect < 0.8 ? 52 : 42;
+    cam.fov = aspect < 0.8 ? 46 : 36;
     cam.updateProjectionMatrix();
-    const pitch = aspect < 0.8 ? 0.98 : 0.92;
-    const look = this.#lookAhead;
+    const pitch = aspect < 0.8 ? 1.0 : 0.95;
     const p = new Vector3();
-    const test: [number, number, number, 'x' | 'yMin' | 'yMax', number][] = [
-      [-1.6, 0, 0, 'x', 0.97],
-      [COLS + 1.6, 0, 0, 'x', 0.97],
-      [MAT_CX, 0, 1.6, 'yMin', -0.93],
-      [MAT_CX, 0, -7.6, 'yMax', 0.72],
-    ];
-    let d = 5;
-    for (; d < 80; d += 0.25) {
+    const place = (d: number, look: number) => {
       cam.position.set(MAT_CX, Math.sin(pitch) * d, -look + Math.cos(pitch) * d);
       cam.lookAt(MAT_CX, 0, -look);
       cam.updateMatrixWorld(true);
-      let ok = true;
-      for (const [x, y, z, kind, lim] of test) {
-        p.set(x, y, z).project(cam);
-        if (kind === 'x' && Math.abs(p.x) > lim) ok = false;
-        if (kind === 'yMin' && p.y < lim) ok = false;
-        if (kind === 'yMax' && p.y > lim) ok = false;
+    };
+    const y = (z: number) => p.set(MAT_CX, 0, z).project(cam).y;
+    let d = 6;
+    let look = 2;
+    for (; d < 90; d += 0.25) {
+      // Keep the hedgehog low on the screen: a row and a half behind it sits at the bottom.
+      let lo = -3;
+      let hi = 20;
+      for (let k = 0; k < 30; k++) {
+        look = (lo + hi) / 2;
+        place(d, look);
+        if (y(1.7) > -0.9 + (2 * this.#inset) / this.#height) lo = look;
+        else hi = look;
       }
-      if (ok) break;
+      place(d, look);
+      const left = p.set(-APPROACH_FIT, 0, 0).project(cam).x;
+      const right = p.set(COLS + APPROACH_FIT, 0, 0).project(cam).x;
+      // At least 7 rows ahead, below the HUD.
+      if (left >= -0.98 && right <= 0.98 && y(-7.6) <= 0.74) break;
     }
-    this.#camOffset.set(0, Math.sin(pitch) * d, -look + Math.cos(pitch) * d);
+    this.#lookAhead = look;
+    this.#camOffset.set(0, Math.sin(pitch) * d, Math.cos(pitch) * d);
+    // Fog hides the recycling seam (§12): clear to ~11 rows ahead, gone by ~25.
+    const dist = (k: number) => Math.hypot(Math.sin(pitch) * d, Math.cos(pitch) * d - look + k);
     const fog = this.scene.fog as Fog;
-    fog.near = d + 9;
-    fog.far = d + 30;
-    cam.far = d + 60;
+    fog.near = dist(11);
+    fog.far = dist(25);
+    cam.far = dist(30) + 20;
     cam.updateProjectionMatrix();
+  }
+
+  setBottomInset(px: number): void {
+    if (px === this.#inset) return;
+    this.#inset = px;
+    this.#solveCamera();
   }
 
   /** §12: the frame-time governor drops the render scale to 0.75 on slow devices. */
@@ -548,7 +564,8 @@ export class Scene3D {
     const nap = h.mode === 'nap';
     const breathe = nap ? 1 + Math.sin(st.time * 2.2) * 0.04 : 1;
     const bumpNod = st.sinceBump < 0.18 ? Math.sin((st.sinceBump / 0.18) * Math.PI) * 0.12 : 0;
-    this.#hog.scale.set(curled ? 1.05 * breathe : 1, (curled ? 0.92 : squash) * breathe, curled ? 1.05 : 1 + bumpNod);
+    const S = 1.3;
+    this.#hog.scale.set(S * (curled ? 1.05 * breathe : 1), S * (curled ? 0.92 : squash) * breathe, S * (curled ? 1.05 : 1 + bumpNod));
     this.#hogBody.visible = !curled;
     this.#hogBall.visible = curled;
     this.#hogSpines.geometry = st.look === 5 ? this.#spinesGold : this.#spinesNormal;
@@ -579,14 +596,14 @@ export class Scene3D {
     const targetZ = -hrow;
     const k = st.reduced ? 22 : 7;
     this.#camZ += (targetZ - this.#camZ) * (1 - Math.exp(-st.dt * k));
-    this.camera.position.set(MAT_CX + this.#camOffset.x, this.#camOffset.y, this.#camZ + this.#camOffset.z);
+    this.camera.position.set(MAT_CX + this.#camOffset.x, this.#camOffset.y, this.#camZ - this.#lookAhead + this.#camOffset.z);
     this.camera.lookAt(MAT_CX, 0, this.#camZ - this.#lookAhead);
     this.#fixed.position.z = this.#camZ;
 
     // ---- rows ----
     const camRow = Math.round(-this.#camZ);
     const lo = Math.max(world.firstRow, camRow - 5);
-    const hi = Math.min(world.lastRow, camRow + 26);
+    const hi = Math.min(world.lastRow, camRow + 28);
     for (const p of this.#ground.values()) p.reset();
     for (const p of [this.#trees, this.#bushes, this.#spools, this.#pads, this.#logs, this.#engines, this.#carriages, this.#posts, this.#lamps, this.#arms, this.#berries, this.#shadows, this.#stars, this.#drops, ...this.#toys]) p.reset();
 

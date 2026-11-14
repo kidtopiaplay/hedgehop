@@ -31,7 +31,9 @@ export const ICON = {
   pennant: svg('<rect x="5" y="3" width="2" height="18" rx="1" fill="#c9a66b"/><path d="M7 4l12 4.5L7 13z" fill="#ff4081"/>'),
   /** A curled-up hedgehog: a round ball of spines. */
   curl: svg(
-    '<g fill="#8b5a3c"><path d="M12 2.5l1.6 3.2 3.2-1.8.2 3.6 3.6.2-1.8 3.2 3.2 1.6-3.2 1.6 1.8 3.2-3.6.2-.2 3.6-3.2-1.8L12 21.5l-1.6-3.2-3.2 1.8-.2-3.6-3.6-.2 1.8-3.2L2 12l3.2-1.6-1.8-3.2 3.6-.2.2-3.6 3.2 1.8z"/></g><circle cx="12" cy="12" r="5.6" fill="#c08a60"/><circle cx="12" cy="12" r="3.2" fill="#f6e3c3"/>',
+    '<path d="M3 15.5c0-5.5 4.2-10 9.5-10 4.4 0 7.8 2.7 8.6 6.6.4 1.9-.9 3.2-2.4 3.4-.3 2.1-2.1 3.5-4.4 3.5H6.2C4.4 19 3 17.6 3 15.5z" fill="#f6e3c3"/>' +
+      '<path d="M3 15.5c0-5.5 4.2-10 9.5-10 2.9 0 5.4 1.2 7 3.1l-2.2.3 1.4 1.8-2.6-.2.6 2.3-2.4-.9-.4 2.6-1.9-1.8-1.3 2.4-1.2-2.4-2 1.6-.1-2.6-2.4.9.9-2.3H5.3l1.8-1.7-3 .2C3.4 11 3 13.1 3 15.5z" fill="#8b5a3c"/>' +
+      '<circle cx="16.6" cy="12.6" r="1.1" fill="#2b1d16"/><circle cx="20.4" cy="14.6" r="1.2" fill="#2b1d16"/><circle cx="14.6" cy="15.4" r="1.1" fill="#ff9fae"/>',
   ),
   z: svg('<path d="M6 6h11L7 18h11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'),
 };
