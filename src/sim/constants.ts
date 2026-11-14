@@ -54,10 +54,13 @@ export const TRAIN_WARN = 1.7;
 /** §3: the first train, at row 17, rings for two full seconds. */
 export const OPENING_TRAIN_WARN = 2.0;
 
-/** §12: about 32 row slots in the ring. Rows kept: [furthest - 8, furthest + 23]. */
-export const RING = 32;
+/**
+ * §12: a ring of row slots, recycled from behind the backwards limit to the front. 40 rather
+ * than 32 because a tall phone in portrait sees about 24 rows before the fog closes in.
+ */
+export const RING = 40;
 export const ROWS_BEHIND = 8;
-export const ROWS_AHEAD = 23;
+export const ROWS_AHEAD = 31;
 
 /** §A: the six looks and the blanket each unlocks on. */
 export const LOOK_ROWS = [25, 50, 100, 150, 200, 300] as const;

@@ -92,7 +92,7 @@ export const OPENING: readonly OpeningRow[] = [
   /* 17 */ { kind: 'rail', lane: { dir: -1, speed: 14, size: 10, gap: 11, phase: 0.3 } },
   /* 18 */ { kind: 'grass', cells: [[1, CELL_SPOOL]] },
   /* 19 */ { kind: 'grass', cells: [[7, CELL_TREE]] },
-  /* 20 */ { kind: 'grass', cells: [[0, CELL_BUSH], [8, CELL_BUSH]] },
+  /* 20 */ { kind: 'grass', cells: [[1, CELL_BUSH], [7, CELL_BUSH]] },
 ];
 
 export const START_COL = 4;
@@ -184,6 +184,20 @@ export function expand(seed: number, open: number): number {
     if (next === m) return m;
     m = next;
   }
+}
+
+/** Split a column mask into its contiguous stretches. */
+export function segments(mask: number): number[] {
+  const out: number[] = [];
+  let cur = 0;
+  for (let c = 0; c <= COLS; c++) {
+    if (c < COLS && mask & (1 << c)) cur |= 1 << c;
+    else if (cur) {
+      out.push(cur);
+      cur = 0;
+    }
+  }
+  return out;
 }
 
 function pickBit(rng: Rng, mask: number): number {
@@ -295,8 +309,9 @@ export class Generator {
       r.bandEnd = 11;
     }
     if (o.berry !== undefined) addBerry(r, o.berry);
-    this.#reach = ALL;
-    this.#reachBefore = ALL;
+    // The opening is open everywhere, but its decor still decides where a kid can stand.
+    if (o.kind === 'grass') this.#reach = expand(ALL, freeMask(r));
+    this.#reachBefore = this.#reach;
     this.#prev = 'static';
   }
 
@@ -341,20 +356,27 @@ export class Generator {
     if (kind === 'river') this.#riverDir = rng.chance(0.5) ? 1 : -1;
   }
 
+  #reachIn(): number {
+    return this.#prev === 'static' ? this.#reach : this.#prev === 'straight' ? this.#reachBefore : ALL;
+  }
+
   #grass(r: RowSpec, d: number): void {
     const rng = this.#rng;
-    const reachIn = this.#prev === 'static' ? this.#reach : this.#prev === 'straight' ? this.#reachBefore : ALL;
+    const reachIn = this.#reachIn();
     const trees = rng.int(0, Math.round(lerp(1, 3, d)));
     for (let i = 0; i < trees; i++) {
       const c = rng.int(0, COLS - 1);
       r.cells[c] = rng.int(1, 3);
     }
-    // Never wall the kid in: drop decor until a reachable column survives.
-    while (expand(reachIn, freeMask(r)) === 0) {
-      for (let c = 0; c < COLS; c++) {
-        if (r.cells[c] && reachIn & (1 << c)) {
-          r.cells[c] = 0;
-          break;
+    // Never a dead end: every stretch a kid can stand on below keeps a way forward, so the
+    // 4-rows-back limit can never trap anyone (§8: edges block a hop but never trap you).
+    for (const seg of segments(reachIn)) {
+      while ((seg & freeMask(r)) === 0) {
+        for (let c = 0; c < COLS; c++) {
+          if (r.cells[c] && seg & (1 << c)) {
+            r.cells[c] = 0;
+            break;
+          }
         }
       }
     }
@@ -365,11 +387,11 @@ export class Generator {
 
   #pond(r: RowSpec, d: number): void {
     const rng = this.#rng;
-    const reachIn = this.#prev === 'static' ? this.#reach : ALL;
+    const reachIn = this.#reachIn();
     r.kind = 'pond';
-    // One pad the kid can certainly reach, then a few more — some of them decoys.
-    r.cells[pickBit(rng, reachIn)] = CELL_PAD;
-    const extra = rng.int(2, d < 0.5 ? 4 : 3);
+    // A pad every stretch below can reach, then a few more — some of them decoys.
+    for (const seg of segments(reachIn)) r.cells[pickBit(rng, seg)] = CELL_PAD;
+    const extra = rng.int(1, d < 0.5 ? 3 : 2);
     for (let i = 0; i < extra; i++) r.cells[rng.int(0, COLS - 1)] = CELL_PAD;
     this.#reach = expand(reachIn, padMask(r));
     this.#prev = 'static';
